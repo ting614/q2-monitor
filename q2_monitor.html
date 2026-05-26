@@ -1,0 +1,1299 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>26年Q2 竞价广告完成率监控看板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0d1117;
+  --bg-secondary: #161b22;
+  --border: #30363d;
+  --pink: #f78166;
+  --yellow: #d29922;
+  --red: #f85149;
+  --blue: #58a6ff;
+  --orange: #f0883e;
+  --green: #3fb950;
+  --purple: #bc8cff;
+  --bilibili: #fb7299;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  padding: 20px 24px;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.header-left { display: flex; align-items: center; gap: 14px; }
+.bili-logo {
+  width: 40px; height: 40px;
+  background: var(--bilibili);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 900; color: #fff;
+}
+.header-title h1 { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+.header-title p { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.header-right { display: flex; gap: 10px; align-items: center; }
+.badge {
+  padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+}
+.badge-q { background: rgba(251,114,153,.15); color: var(--bilibili); }
+.badge-date { background: rgba(88,166,255,.12); color: var(--blue); }
+/* Tabs */
+.tabs {
+  display: flex; gap: 6px; margin-bottom: 16px;
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: 12px; padding: 6px; overflow-x: auto;
+}
+.tab {
+  padding: 8px 16px; border-radius: 8px; font-size: 13px;
+  color: var(--text-secondary); cursor: pointer; white-space: nowrap;
+  transition: all .2s; user-select: none;
+}
+.tab:hover { color: var(--text-primary); background: rgba(255,255,255,.04); }
+.tab.active { background: rgba(88,166,255,.15); color: var(--blue); font-weight: 600; }
+/* Panels */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+/* Total Summary */
+.total-summary {
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: 12px; padding: 20px 24px; margin-bottom: 16px;
+}
+.ts-main { text-align: center; margin-bottom: 16px; }
+.ts-big { font-size: 48px; font-weight: 800; color: var(--pink); }
+.ts-sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.ts-metrics {
+  display: flex; gap: 16px; justify-content: center;
+  flex-wrap: wrap; margin-bottom: 18px;
+}
+.metric {
+  background: rgba(255,255,255,.03); border-radius: 8px;
+  padding: 10px 16px; text-align: center; min-width: 120px;
+}
+.ml { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+.mv { font-size: 20px; font-weight: 700; }
+/* Progress Bar */
+.pb-wrap { margin-top: 4px; }
+.pb-track {
+  height: 10px; background: #21262d; border-radius: 5px;
+  position: relative; overflow: visible; margin: 8px 0;
+}
+.pb-fill {
+  height: 100%; border-radius: 5px;
+  transition: width .4s ease;
+}
+.pb-needle {
+  position: absolute; top: -4px; width: 3px; height: 18px;
+  background: var(--yellow); border-radius: 2px;
+  transform: translateX(-50%); transition: left .4s ease;
+  z-index: 2;
+}
+.pb-labels {
+  display: flex; justify-content: space-between;
+  font-size: 10px; color: var(--text-secondary);
+}
+/* Cards */
+.card {
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px 20px;
+}
+.card h3 { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 12px; }
+/* Grids */
+.grid2 { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.grid3 { display: grid; gap: 16px; grid-template-columns: repeat(3,1fr); }
+@media (max-width: 768px) { .grid2,.grid3 { grid-template-columns: 1fr; } }
+/* Charts */
+.chart-h { height: 220px; position: relative; }
+.chart-h-lg { height: 320px; position: relative; }
+/* Timeline */
+.tl {
+  position: relative; height: 40px; margin: 8px 0;
+}
+.tl-track {
+  position: absolute; top: 16px; left: 0; right: 0;
+  height: 4px; background: #21262d; border-radius: 2px;
+}
+.tl-fill {
+  position: absolute; top: 16px; left: 0;
+  height: 4px; background: linear-gradient(90deg, var(--bilibili), var(--pink));
+  border-radius: 2px; transition: width .4s ease;
+}
+.tl-dot {
+  position: absolute; top: 10px; width: 16px; height: 16px;
+  background: #30363d; border: 2px solid #484f58;
+  border-radius: 50%; transform: translateX(-50%); z-index: 2;
+}
+.tl-dot.today { background: var(--bilibili); border-color: var(--bilibili); }
+.tl-label {
+  position: absolute; top: 28px; font-size: 10px;
+  color: var(--text-secondary); transform: translateX(-50%); white-space: nowrap;
+}
+/* Forecast Cards */
+.fc-cards { display: grid; gap: 16px; grid-template-columns: repeat(4,1fr); margin-bottom: 16px; }
+@media (max-width: 900px) { .fc-cards { grid-template-columns: repeat(2,1fr); } }
+/* Tables */
+.fc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fc-table th {
+  text-align: left; padding: 10px 12px;
+  background: rgba(255,255,255,.04); color: var(--text-secondary);
+  font-weight: 600; font-size: 11px; border-bottom: 1px solid var(--border);
+}
+.fc-table td {
+  padding: 10px 12px; border-bottom: 1px solid var(--border);
+}
+/* Group Cards */
+.group-card { border-left-width: 3px !important; border-left-style: solid; }
+.gname { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.gstats { display: grid; gap: 8px; margin-top: 8px; }
+.gs { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.gs:last-child { border-bottom: none; }
+.gl { font-size: 11px; color: var(--text-secondary); }
+.gv { font-size: 14px; font-weight: 700; }
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #484f58; }
+</style>
+</head>
+<body>
+
+<!-- DEBUG -->
+<div id="debug_banner" style="background:#224;color:#8af;padding:4px 12px;font-size:12px;text-align:center">🔍 看板加载中...</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="bili-logo">B</div>
+    <div class="header-title">
+      <h1>26年Q2 竞价广告完成率监控看板</h1>
+      <p>B站商业化 · 网服行业组</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="badge badge-q">Q2 2026</span>
+    <span class="badge badge-date" id="hdrDate">数据截至 —</span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab(0)">📊 总览</div>
+  <div class="tab" onclick="switchTab(1)">🔮 预估落点</div>
+  <div class="tab" onclick="switchTab(2)">📈 趋势曲线</div>
+  <div class="tab" onclick="switchTab(3)">👥 文娱分人</div>
+  <div class="tab" onclick="switchTab(4)">🔧 工具分人</div>
+  <div class="tab" onclick="switchTab(5)">🏪 生服分人</div>
+  <div class="tab" onclick="switchTab(6)">✏️ 更新数据</div>
+  <div class="tab" onclick="switchTab(7)">🏆 季度考核</div>
+</div>
+
+<!-- TAB 0: 总览 -->
+<div class="tab-panel active" id="panel0">
+  <div class="total-summary">
+    <div class="ts-main"><div class="ts-big" id="ts_done">9419</div><div class="ts-sub">已完成（万元）/ 目标 1.9亿</div></div>
+    <div class="ts-metrics">
+      <div class="metric"><span class="ml">整体完成率</span><span class="mv" id="ts_pct" style="color:var(--pink)">—</span></div>
+      <div class="metric"><span class="ml">时间进度</span><span class="mv" id="ts_time" style="color:var(--yellow)">—</span></div>
+      <div class="metric"><span class="ml">剩余缺口</span><span class="mv" id="ts_gap" style="color:var(--red)">—</span></div>
+      <div class="metric"><span class="ml">剩余工作日</span><span class="mv" id="ts_days" style="color:var(--blue)">—</span></div>
+      <div class="metric"><span class="ml">日均需完成（总）</span><span class="mv" id="ts_daily" style="color:var(--orange)">—</span></div>
+    </div>
+    <div class="pb-wrap" style="width:100%">
+      <div class="pb-track"><div class="pb-fill" id="pb_fill" style="background:linear-gradient(90deg,var(--pink),var(--bilibili));width:0%"></div><div class="pb-needle" id="pb_needle"></div></div>
+      <div class="pb-labels"><span>0%</span><span id="pb_time_lbl">时间进度</span><span>100%</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <h3>📅 Q2 进度时间轴</h3>
+    <div class="tl" id="tlContainer"><div class="tl-track"></div><div class="tl-fill" id="tlFill" style="width:0%"></div><div class="tl-points" id="tlPoints"></div></div>
+  </div>
+  <div class="grid3" id="groupCards"></div>
+  <div class="grid2">
+    <div class="card"><h3>📊 各组完成率（环形图）</h3><div class="chart-h"><canvas id="doughnutChart"></canvas></div></div>
+    <div class="card"><h3>📊 各组已完成 vs 目标（万元）</h3><div class="chart-h"><canvas id="barChart"></canvas></div></div>
+  </div>
+</div>
+
+<!-- TAB 1: 预估落点 -->
+<div class="tab-panel" id="panel1">
+  <div class="fc-cards" id="fcCards"></div>
+  <div class="grid2">
+    <div class="card"><h3>📊 各组预估完成率对比</h3><div class="chart-h"><canvas id="fcBarChart"></canvas></div></div>
+    <div class="card"><h3>📈 各组预估落点（万元）vs 目标</h3><div class="chart-h"><canvas id="fcTargetChart"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>📋 预估明细表</h3><table class="fc-table" id="fcTable"><thead><tr><th>版本</th><th>描述</th><th>工具软件</th><th>文娱传媒</th><th>生服商服</th><th>合计</th><th>完成率</th></tr></thead><tbody id="fcTableBody"></tbody></table></div>
+</div>
+
+<!-- TAB 2: 趋势曲线 -->
+<div class="tab-panel" id="panel2">
+  <div class="card" style="margin-bottom:16px"><h3>📈 各组每日消耗趋势（元）</h3><div class="chart-h-lg"><canvas id="trendDailyChart"></canvas></div></div>
+  <div class="card"><h3>📊 各组累计完成额（万元）</h3><div class="chart-h-lg"><canvas id="cumChart"></canvas></div></div>
+</div>
+
+<!-- TAB 3: 文娱分人 -->
+<div class="tab-panel" id="panel3">
+  <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">👤 LUYAO（目标4500万）&nbsp;|&nbsp; 👤 芋头贝果（目标2200万）&nbsp;|&nbsp; 组目标 6700万，已完成 <span id="mp_total_done" style="color:var(--purple);font-weight:700">—</span></div>
+  <div class="grid2" id="mpCards"></div>
+  <div class="card" style="margin-bottom:16px"><h3>📈 每人每日消耗趋势（元）</h3><div class="chart-h-lg"><canvas id="mpTrendChart"></canvas></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>📊 每人累计完成额（万元）</h3><div class="chart-h-lg"><canvas id="mpCumChart"></canvas></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>🔮 每人预估落点（V1 全程日均 / V2 近7日均）</h3><div id="mpForecast" style="padding:10px 0"></div></div>
+  <div class="card"><h3>📋 文娱分人明细表</h3><table class="fc-table"><thead><tr><th>成员</th><th>个人目标</th><th>已累计</th><th>完成率</th><th>占组比</th><th>近7日均</th><th>V1预估</th><th>V2预估</th></tr></thead><tbody id="mpTableBody"></tbody></table></div>
+</div>
+
+<!-- TAB 4: 工具分人 -->
+<div class="tab-panel" id="panel4">
+  <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">👤 荆沐川（目标2500万）&nbsp;|&nbsp; 👤 一格酱（目标5000万）&nbsp;|&nbsp; 组目标 7500万，已完成 <span id="tp_total_done" style="color:var(--orange);font-weight:700">—</span></div>
+  <div class="grid2" id="tpCards"></div>
+  <div class="card" style="margin-bottom:16px"><h3>📈 每人每日消耗趋势（元）</h3><div class="chart-h-lg"><canvas id="tpTrendChart"></canvas></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>📊 每人累计完成额（万元）</h3><div class="chart-h-lg"><canvas id="tpCumChart"></canvas></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>🔮 每人预估落点（V1 全程日均 / V2 近7日均）</h3><div id="tpForecast" style="padding:10px 0"></div></div>
+  <div class="card"><h3>📋 工具分人明细表</h3><table class="fc-table"><thead><tr><th>成员</th><th>个人目标</th><th>已累计</th><th>完成率</th><th>占组比</th><th>近7日均</th><th>V1预估</th><th>V2预估</th></tr></thead><tbody id="tpTableBody"></tbody></table></div>
+</div>
+
+<!-- TAB 5: 生服分人 -->
+<div class="tab-panel" id="panel5">
+  <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">👤 洁馨 &nbsp;|&nbsp; 组目标 4800万，已完成 <span id="sp_total_done" style="color:var(--orange);font-weight:700">—</span></div>
+  <div class="grid2" id="spCards"></div>
+  <div class="card" style="margin-bottom:16px"><h3>📈 洁馨每日消耗趋势（元）</h3><div class="chart-h-lg"><canvas id="spTrendChart"></canvas></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>📊 洁馨累计完成额（万元）</h3><div class="chart-h-lg"><canvas id="spCumChart"></canvas></div></div>
+  <div class="card" style="margin-bottom:16px"><h3>🔮 洁馨预估落点（V1 全程日均 / V2 近7日均）</h3><div id="spForecast" style="padding:10px 0"></div></div>
+</div>
+
+<!-- TAB 6: 更新数据 -->
+<div class="tab-panel" id="panel6">
+  <div class="card" style="margin-bottom:16px">
+    <h3>✏️ 更新完成进度</h3>
+    <p style="font-size:12px;color:var(--text-secondary);margin:8px 0 16px">填写截至日期及各人最新累计消耗（元），点击更新后所有 Tab 同步刷新。</p>
+    <div style="margin-bottom:20px">
+      <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">📅 数据截至日期</label>
+      <input id="inp_date" type="date" style="background:var(--bg);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:8px;font-size:14px;width:200px">
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:20px">
+      <div>
+        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🔧 荆沐川 累计（元）</label>
+        <input id="inp_jmc" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🔧 一格酱 累计（元）</label>
+        <input id="inp_ygj" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🎬 LUYAO 累计（元）</label>
+        <input id="inp_luyao" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🎬 芋头贝果 累计（元）</label>
+        <input id="inp_ytbg" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🏪 洁馨 累计（元）</label>
+        <input id="inp_jx" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+      </div>
+    </div>
+    <div style="margin-bottom:20px">
+      <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:10px">📋 客活完成数（累计）</label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px">
+        <div>
+          <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🔧 荆沐川 客活</label>
+          <input id="inp_kh_jmc" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--green);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🔧 一格酱 客活</label>
+          <input id="inp_kh_ygj" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--green);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🎬 LUYAO 客活</label>
+          <input id="inp_kh_luyao" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--green);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🎬 芋头贝果 客活</label>
+          <input id="inp_kh_ytbg" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--green);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+        </div>
+        <div>
+          <label style="font-size:12px;color:var(--text-secondary);display:block;margin-bottom:6px">🏪 洁馨 客活</label>
+          <input id="inp_kh_jx" type="number" step="1" style="background:var(--bg);border:1px solid var(--border);color:var(--green);padding:8px 12px;border-radius:8px;font-size:14px;width:100%">
+        </div>
+      </div>
+    </div>
+    <div style="margin-bottom:8px"><button onclick="updateData()" style="padding:10px 28px;background:var(--bilibili);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer">💾 一键更新全部看板</button> <span id="updateMsg" style="font-size:12px;color:var(--green);margin-left:14px"></span></div>
+    <p style="font-size:11px;color:var(--text-secondary);margin-top:8px">⚠️ 更新逻辑：将新增消耗追加到历史数据末尾（以"今日增量"方式写入），各组合计自动计算。客活数直接覆盖更新。如需修改历史明细请直接编辑 HTML 中的数据数组。</p>
+  </div>
+</div>
+
+<!-- TAB 7: 季度考核 -->
+<div class="tab-panel" id="panel7">
+  <div class="card" style="margin-bottom:16px">
+    <h3>🏆 客运Q2季度考核达成（消耗90% + 客活10%）</h3>
+    <table class="fc-table" style="width:100%">
+      <thead><tr><th>排名</th><th>姓名</th><th>消耗目标(万)</th><th>消耗完成</th><th>消耗完成率</th><th>客活目标</th><th>客活完成</th><th>客活完成率</th><th>综合完成率</th></tr></thead>
+      <tbody id="perfTableBody"></tbody>
+    </table>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>📊 综合完成率排名（消耗90% | 客活10%）</h3><div class="chart-h"><canvas id="perfScoreChart"></canvas></div></div>
+    <div class="card"><h3>📊 消耗完成率 vs 客活完成率</h3><div class="chart-h"><canvas id="perfRadarChart"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>📋 进度条对比</h3>
+    <div id="perfBars"></div>
+  </div>
+</div>
+
+<script>
+// =============================================
+// DATA
+// =============================================
+var Q2_START = new Date("2026-04-01");
+var Q2_END   = new Date("2026-06-30");
+var GROUPS   = ["工具软件","文娱传媒","生服商服"];
+var TARGETS  = [75000000,67000000,48000000];
+var GROUP_COLORS = ["#58a6ff","#bc8cff","#f0883e"];
+var GROUP_OWNERS = [[{"name":"荆沐川","target":25000000},{"name":"一格酱","target":50000000}],[{"name":"LUYAO","target":45000000},{"name":"芋头贝果","target":22000000}],[{"name":"洁馨","target":48000000}]];
+
+// 样式注入
+(function(){var s=document.createElement("style");s.textContent=".gbadge-green{background:rgba(63,185,80,.15);color:#3fb950}.gbadge-blue{background:rgba(88,166,255,.15);color:#58a6ff}.gbadge-yellow{background:rgba(210,153,34,.15);color:#d29922}.gbadge-red{background:rgba(248,81,73,.15);color:#f85149}";document.head.appendChild(s);})();
+
+var RAW_DAILY = [
+  ["20260401",695837,602069,366424],
+  ["20260402",744018,630578,368814],
+  ["20260403",756329,684207,401716],
+  ["20260404",1032827,722562,481550],
+  ["20260405",1228375,739033,525232],
+  ["20260406",1013336,684420,519303],
+  ["20260407",622086,560015,458441],
+  ["20260408",548199,475000,419173],
+  ["20260409",665962,496682,458498],
+  ["20260410",584015,589223,461613],
+  ["20260411",926507,664675,411337],
+  ["20260412",904965,725135,464692],
+  ["20260413",596583,533366,396859],
+  ["20260414",517758,499770,392200],
+  ["20260415",507834,526912,399880],
+  ["20260416",458901,565088,364729],
+  ["20260417",463058,532894,380447],
+  ["20260418",808938,613454,434318],
+  ["20260419",751895,618498,439689],
+  ["20260420",468136,502579,369102],
+  ["20260421",480818,503723,423159],
+  ["20260422",504975,601386,383612],
+  ["20260423",550296,542721,346390],
+  ["20260424",533275,641196,325608],
+  ["20260425",793361,775402,399224],
+  ["20260426",881672,702518,397874],
+  ["20260427",516912,603147,339324],
+  ["20260428",467983,629493,342680],
+  ["20260429",489595,638290,332498],
+  ["20260430",572536,708086,343042],
+  ["20260501",944436,814191,369163],
+  ["20260502",1209226,809241,492898],
+  ["20260503",1138753,753152,497111],
+  ["20260504",1191368,721362,530933],
+  ["20260505",1060179,699229,555110],
+  ["20260506",669400,591370,449619],
+  ["20260507",500550,606036,427163],
+  ["20260508",435963,688866,426747],
+  ["20260509",558105,627013,474810],
+  ["20260510",830286,688722,503522],
+  ["20260511",619520,539616,436206],
+  ["20260512",595546,602044,412651],
+  ["20260513",565226,697161,412292],
+  ["20260514",559379,697398,394156],
+  ["20260515",452586,671410,343198],
+  ["20260516",643019,778271,410629],
+  ["20260517",785863,754115,469738],
+  ["20260518",515396,571321,398043],
+  ["20260519",444688,651464,439856],
+  ["20260520",398995,680621,398252],
+  ["20260521",351102,751199,382913],
+  ["20260522",418558,736841,412135],
+  ["20260523",643974,858461,463713],
+  ["20260524",739600,790409,517042],
+  ["20260525",469547,654179,437842]
+];
+
+// 文娱分人数据 (LUYAO, 芋头贝果)
+var MEDIA_PERSON_DAILY = [
+  [408809,193260],
+  [446980,183598],
+  [492857,191350],
+  [516269,206293],
+  [514521,224512],
+  [490430,193990],
+  [395637,164378],
+  [341393,133607],
+  [381530,115152],
+  [441064,148159],
+  [473980,190695],
+  [485144,239991],
+  [378152,155214],
+  [361245,138525],
+  [392344,134568],
+  [424342,140746],
+  [412866,120028],
+  [466542,146912],
+  [461062,157436],
+  [401049,101530],
+  [410165,93558],
+  [461225,140161],
+  [432700,110021],
+  [510264,130932],
+  [576088,199314],
+  [513418,189100],
+  [482850,120297],
+  [509528,119965],
+  [518950,119340],
+  [570939,137147],
+  [635963,178228],
+  [620993,188248],
+  [576097,177055],
+  [544507,176855],
+  [519965,179264],
+  [455634,135736],
+  [485756,120280],
+  [536062,152804],
+  [503422,123591],
+  [508213,180509],
+  [416795,122821],
+  [473078,128966],
+  [593382,103779],
+  [599621,97777],
+  [569509,101901],
+  [625222,153049],
+  [618147,135968],
+  [482116,89205],
+  [550894,100570],
+  [570210,110411],
+  [633357,117842],
+  [613389,123452],
+  [694316,164145],
+  [627302,163107],
+  [543339,110840]
+];
+
+// 工具分人数据 (荆沐川, 一格酱)
+var TOOL_PERSON_DAILY = [
+  [163305,532532],
+  [130555,613463],
+  [102039,654290],
+  [113022,919805],
+  [166354,1062021],
+  [128607,884729],
+  [103071,519015],
+  [95354,452845],
+  [223783,442179],
+  [191336,392679],
+  [313848,612659],
+  [250773,654192],
+  [147228,449355],
+  [113441,404317],
+  [118163,389671],
+  [113559,345342],
+  [159318,303740],
+  [276118,532820],
+  [231735,520160],
+  [101482,366654],
+  [117365,363453],
+  [101725,403250],
+  [91041,459255],
+  [101490,431785],
+  [173953,619408],
+  [212249,669423],
+  [115297,401615],
+  [111034,356949],
+  [128802,360793],
+  [166833,405703],
+  [200640,743796],
+  [205817,1003409],
+  [198339,940414],
+  [220233,971135],
+  [198708,861471],
+  [109754,559646],
+  [109872,390678],
+  [96155,339808],
+  [139548,418557],
+  [186056,644230],
+  [148095,471425],
+  [126874,468672],
+  [130213,435013],
+  [143946,415433],
+  [112820,339766],
+  [116522,526497],
+  [142453,643410],
+  [122035,393361],
+  [81288,363400],
+  [90738,308257],
+  [84646,266456],
+  [105366,313192],
+  [118070,525904],
+  [154849,584751],
+  [124693,344854]
+];
+var SERVICE_PERSON_DAILY = [
+  366424, 368814, 401716, 481550, 525232, 519303, 458441, 419173, 458498, 461613,
+  411337, 464692, 396859, 392200, 399880, 364729, 380447, 434318, 439689, 369102,
+  423159, 383612, 346390, 325608, 399224, 397874, 339324, 342680, 332498, 343042,
+  369163, 492898, 497111, 530933, 555110, 449619, 427163, 426747, 474810, 503522,
+  436206, 412651, 412292, 394156, 343198, 410629, 469738, 398043, 439856, 398252,
+  382913, 412135, 463713, 517042, 437842
+];
+
+var PERSON_TARGETS = {洁馨:48000000};
+var MEDIA_PERSONS  = ["LUYAO","芋头贝果"];
+var MEDIA_PERSON_TARGETS = [45000000, 22000000];
+var MEDIA_PERSON_COLORS = ["#bc8cff","#d29922"];
+var TOOL_PERSONS  = ["荆沐川","一格酱"];
+var TOOL_PERSON_TARGETS = [25000000, 50000000];
+var TOOL_PERSON_COLORS = ["#58a6ff","#3fb950"];
+
+// 客活考核数据
+var KEHOU_TARGETS  = {一格酱:13,荆沐川:40,洁馨:63,LUYAO:80,芋头贝果:49};
+var KEHOU_DONE     = {一格酱:8,荆沐川:23,洁馨:47,LUYAO:61,芋头贝果:29};
+// 人员消耗目标汇总（用于季度考核综合完成率）
+var PERSON_SPEND_TARGETS = {一格酱:50000000,荆沐川:25000000,洁馨:48000000,LUYAO:45000000,芋头贝果:22000000};
+var PERSON_NAMES_ORDER = ["一格酱","荆沐川","洁馨","LUYAO","芋头贝果"];
+var PERSON_COLORS_Q = ["#3fb950","#58a6ff","#f0883e","#bc8cff","#d29922"];
+
+var STATE = {date: new Date("2026-05-25"), done: [0,0,0]};
+STATE.done[0] = RAW_DAILY.reduce(function(a,r){return a+r[1];},0);
+STATE.done[1] = RAW_DAILY.reduce(function(a,r){return a+r[2];},0);
+STATE.done[2] = RAW_DAILY.reduce(function(a,r){return a+r[3];},0);
+
+var charts = {};
+
+// =============================================
+// UTILS
+// =============================================
+function fmtS(n){var v=+n;if(v>=1e8)return (v/1e8).toFixed(2)+"亿";return (v/1e4).toFixed(0)+"万";}
+function daysBetween(a,b){return Math.round((b-a)/864e5);}
+function dayType(ds){
+  var d=new Date(ds);var m=d.getMonth()+1;var dt=d.getDate();
+  if(m===4&&dt===3)return "holiday";if(m===4&&dt===4)return "holiday";if(m===4&&dt===5)return "holiday";
+  if(m===5&&dt===1)return "holiday";if(m===5&&dt===2)return "holiday";if(m===5&&dt===3)return "holiday";
+  var wd=d.getDay();
+  if(wd===0||wd===6)return "weekend";
+  return "workday";
+}
+function remainDates(start,end){
+  var dates=[];
+  var cur=new Date(start);cur.setDate(cur.getDate()+1);
+  while(cur<=end){dates.push(cur.toISOString().slice(0,10));cur.setDate(cur.getDate()+1);}
+  return dates;
+}
+function commonOptions(extra){
+  var base={responsive:true,maintainAspectRatio:false};
+  for(var k in extra){base[k]=extra[k];}
+  return base;
+}
+function mkChart(id,cfg){
+  if(charts[id])charts[id].destroy();
+  var ctx=document.getElementById(id).getContext("2d");
+  charts[id]=new Chart(ctx,cfg);
+}
+
+// =============================================
+// TOTAL SUMMARY
+// =============================================
+function renderTotal(){
+  var date=STATE.date,done=STATE.done;
+  var totalDone=done[0]+done[1]+done[2];
+  var totalTarget=190000000;
+  var pct=totalDone/totalTarget*100;
+  var daysTotal=daysBetween(Q2_START,Q2_END);
+  var daysPassed=daysBetween(Q2_START,date);
+  var tPct=daysPassed/daysTotal*100;
+  var remDates=remainDates(date,Q2_END);
+  var remDays=remDates.length;
+  var gap=totalTarget-totalDone;
+  var dailyNeed=gap/(remDays||1);
+
+  document.getElementById("ts_done").textContent=(totalDone/1e4).toFixed(0);
+  document.getElementById("ts_pct").textContent=pct.toFixed(1)+"%";
+  document.getElementById("ts_time").textContent=tPct.toFixed(1)+"%";
+  document.getElementById("ts_gap").textContent=fmtS(gap);
+  document.getElementById("ts_days").textContent=remDays+"天";
+  document.getElementById("ts_daily").textContent=fmtS(dailyNeed)+"/天";
+  document.getElementById("hdrDate").textContent="数据截至 "+date.toISOString().slice(0,10);
+  document.getElementById("pb_fill").style.width=Math.min(pct,100)+"%";
+  document.getElementById("pb_needle").style.left=tPct+"%";
+  document.getElementById("pb_time_lbl").textContent="时间进度 "+tPct.toFixed(1)+"%";
+
+  // timeline
+  var tl="";
+  var months=[{d:"04-01",l:"4月"}, {d:"04-15",l:""}, {d:"05-01",l:"5月"}, {d:"05-15",l:""}, {d:"06-01",l:"6月"}, {d:"06-15",l:""}, {d:"06-30",l:"季末"}];
+  months.forEach(function(m){
+    var dd=new Date("2026-"+m.d);
+    var pos=daysBetween(Q2_START,dd)/daysTotal*100;
+    tl+='<div class="tl-dot'+(dd.getTime()<=date.getTime()?" today":"")+'" style="left:'+pos+'%"></div><div class="tl-label" style="left:'+pos+'%">'+m.l+"</div>";
+  });
+  document.getElementById("tlPoints").innerHTML=tl;
+  document.getElementById("tlFill").style.width=Math.min(tPct,100)+"%";
+
+  // group cards
+  var cards="";
+  done.forEach(function(d,i){
+    var target=TARGETS[i],gpct=d/target*100,avg=d/daysPassed,avglast7=0;
+    var last7=RAW_DAILY.slice(-7);
+    last7.forEach(function(r){avglast7+=r[i+1];});
+    avglast7=avglast7/7;
+    var status,gcolor;
+    if(gpct>=tPct+10){status="🟢 超前";gcolor="gbadge-green";}else if(gpct>=tPct-5){status="🟡 正常";gcolor="gbadge-yellow";}else{status="🔴 落后";gcolor="gbadge-red";}
+    var ringColor=GROUP_COLORS[i];
+    var owners=GROUP_OWNERS[i].map(function(o){return o.name;}).join(" · ");
+    cards+='<div class="card group-card" style="border-left:3px solid '+ringColor+'">'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">'+
+        '<div><span class="gname">'+GROUPS[i]+'</span><div style="font-size:11px;color:var(--text-secondary);margin-top:3px">'+owners+'</div></div>'+
+        '<span class="gbadge '+gcolor+'">'+status+'</span></div>'+
+      '<div class="gstats">'+
+        '<div class="gs"><div class="gl">已累计 / 组目标</div><div class="gv" style="color:'+ringColor+'">'+fmtS(d)+'</div></div>'+
+        '<div class="gs"><div class="gl">近7日均</div><div class="gv">'+fmtS(avglast7)+'/天</div></div>'+
+        '<div class="gs"><div class="gl">全程日均</div><div class="gv">'+fmtS(avg)+'/天</div></div>'+
+        '<div class="gs"><div class="gl">完成率 / 时间进度</div><div class="gv">'+gpct.toFixed(1)+'% / '+tPct.toFixed(1)+'%</div></div>'+
+      '</div></div>';
+  });
+  document.getElementById("groupCards").innerHTML=cards;
+
+  // bar chart
+  mkChart("barChart",{
+    type:"bar",
+    data:{labels:GROUPS,datasets:[
+      {label:"已完成（万）",data:done.map(function(v){return +(v/1e4).toFixed(1);}),backgroundColor:GROUP_COLORS.map(function(c){return c+"cc";}),borderColor:GROUP_COLORS,borderWidth:1.5,borderRadius:6},
+      {label:"目标（万）",data:TARGETS.map(function(v){return +(v/1e4).toFixed(1);}),backgroundColor:"transparent",borderColor:GROUP_COLORS.map(function(c){return c+"55";}),borderWidth:1.5,borderRadius:6,borderDash:[5,3]}
+    ]},
+    options: commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:10}}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:10},callback:function(v){return v+"万";}}}}})
+  });
+
+  // doughnut
+  mkChart("doughnutChart",{
+    type:"doughnut",
+    data:{labels:GROUPS,datasets:[{data:done.map(function(v){return +(v/1e4).toFixed(1);}),backgroundColor:GROUP_COLORS.map(function(c){return c+"cc";}),borderColor:GROUP_COLORS,borderWidth:1.5,hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:"60%",plugins:{legend:{position:"bottom",labels:{color:"#8b949e",font:{size:11},padding:10}},tooltip:{callbacks:{label:function(c){return c.label+": "+c.parsed+"万";}}}}}
+  });
+}
+
+// =============================================
+// FORECAST
+// =============================================
+function computeForecasts(){
+  var n=RAW_DAILY.length;
+  var done=STATE.done;
+  var remDates=remainDates(STATE.date,Q2_END);
+  var remLen=remDates.length;
+  var totalTarget=TARGETS[0]+TARGETS[1]+TARGETS[2];
+
+  // V1 全程日均
+  var v1=done.map(function(v,i){return v+RAW_DAILY.reduce(function(a,r){return a+r[i+1];},0)/n*remLen;});
+  // V2 近7日均
+  var last7=RAW_DAILY.slice(-7);
+  var v2=[0,0,0];
+  for(var i=0;i<3;i++){last7.forEach(function(r){v2[i]+=r[i+1];});v2[i]=done[i]+v2[i]/7*remLen;}
+
+  var groups=[{v1:v1[0],v2:v2[0]},{v1:v1[1],v2:v2[1]},{v1:v1[2],v2:v2[2]}];
+  var totals={v1:v1[0]+v1[1]+v1[2],v2:v2[0]+v2[1]+v2[2]};
+  return {groups:groups,totals:totals};
+}
+
+function renderForecastCards(fc){
+  var labels=["V1 全程日均","V2 近7日均"];
+  var colors=["var(--blue)","var(--green)"];
+  var totalTarget=190000000;
+  var cards="";
+  for(var j=0;j<2;j++){
+    var val=fc.totals["v"+(j+1)];
+    var pct=val/totalTarget*100;
+    cards+='<div class="card" style="border-left:3px solid '+colors[j]+'">'+
+      '<h3 style="color:'+colors[j]+';font-size:13px">🔮 '+labels[j]+'</h3>'+
+      '<div style="font-size:26px;font-weight:800;margin:6px 0">'+fmtS(val)+'</div>'+
+      '<div style="font-size:18px;font-weight:700;color:'+(pct>=100?"var(--green)":pct>=90?"var(--yellow)":"var(--red)")+'">'+pct.toFixed(1)+'%</div>'+
+      '<div class="pb-wrap"><div class="pb-track"><div class="pb-fill" style="width:'+Math.min(pct,100)+'%;background:'+colors[j]+'"></div></div><div class="pb-labels"><span>0%</span><span>目标 100%</span></div></div></div>';
+  }
+  document.getElementById("fcCards").innerHTML=cards;
+}
+
+function renderForecastCharts(fc){
+  var labels=["V1","V2"];
+  var barData={labels:GROUPS,datasets:labels.map(function(v,j){
+    return {label:v,data:fc.groups.map(function(g){return g["v"+(j+1)]/TARGETS[fc.groups.indexOf(g)]*100;}),backgroundColor:GROUP_COLORS.map(function(c){return c+"99";}),borderColor:GROUP_COLORS,borderWidth:2,borderRadius:4};
+  })};
+  mkChart("fcBarChart",{type:"bar",data:barData,options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:10}}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:10},callback:function(v){return v.toFixed(0)+"%";}}}}})});
+
+  var tgtData={labels:GROUPS,datasets:labels.map(function(v,j){
+    return {label:v,data:fc.groups.map(function(g){return +(g["v"+(j+1)]/1e4).toFixed(1);}),backgroundColor:GROUP_COLORS.map(function(c){return c+"99";}),borderColor:GROUP_COLORS,borderWidth:2,borderRadius:4};
+  })};
+  mkChart("fcTargetChart",{type:"bar",data:tgtData,options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}}},scales:{y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:10},callback:function(v){return v+"万";}}}}})});
+}
+
+function renderForecastTable(fc){
+  var labels=["V1 全程日均","V2 近7日均"];
+  var descriptions=["基于Q2全程每日均值外推","基于近7日日均外推"];
+  var totalTarget=190000000;
+  var trs="";
+  for(var j=0;j<2;j++){
+    var g=fc.groups,t=fc.totals["v"+(j+1)],pct=t/totalTarget*100;
+    trs+='<tr><td style="font-weight:600">'+labels[j]+'</td><td>'+descriptions[j]+'</td>'+
+      '<td style="font-weight:600">'+fmtS(g[0]["v"+(j+1)])+'</td><td style="font-weight:600">'+fmtS(g[1]["v"+(j+1)])+'</td><td style="font-weight:600">'+fmtS(g[2]["v"+(j+1)])+'</td>'+
+      '<td style="font-weight:700;color:var(--yellow)">'+fmtS(t)+'</td><td style="font-weight:700;color:'+(pct>=100?"var(--green)":"var(--yellow)")+'">'+pct.toFixed(1)+'%</td></tr>';
+  }
+  document.getElementById("fcTableBody").innerHTML=trs;
+}
+
+// =============================================
+// TREND
+// =============================================
+function renderTrend(){
+  var labels=RAW_DAILY.map(function(r){return r[0].slice(5);});
+  mkChart("trendDailyChart",{
+    type:"line",
+    data:{labels:labels,datasets:GROUPS.map(function(g,i){return {label:g,data:RAW_DAILY.map(function(r){return r[i+1];}),borderColor:GROUP_COLORS[i],backgroundColor:GROUP_COLORS[i]+"22",borderWidth:2,pointRadius:0,pointHoverRadius:5,fill:false,tension:0.3};})},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return c.dataset.label+": "+(c.parsed.y/1e4).toFixed(2)+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return v/1e4+"万";}}}}})
+  });
+
+  var cum=[];
+  RAW_DAILY.forEach(function(r){
+    var prev=cum.length?cum[cum.length-1]:[0,0,0];
+    cum.push([prev[0]+r[1]/1e4,prev[1]+r[2]/1e4,prev[2]+r[3]/1e4]);
+  });
+  mkChart("cumChart",{
+    type:"line",
+    data:{labels:labels,datasets:GROUPS.map(function(g,i){return {label:g,data:cum.map(function(c){return +c[i].toFixed(1);}),borderColor:GROUP_COLORS[i],backgroundColor:GROUP_COLORS[i]+"22",borderWidth:2,pointRadius:0,pointHoverRadius:5,fill:true,tension:0.3};})},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return c.dataset.label+": "+c.parsed.y.toLocaleString()+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return v+"万";}}}}})
+  });
+}
+
+// =============================================
+// RENDER: TAB 3 文娱分人
+// =============================================
+function renderPersonViewMedia(){
+  var date=STATE.date;
+  var remDates=remainDates(date,Q2_END);
+  var personDone=[0,0];
+  MEDIA_PERSON_DAILY.forEach(function(r){personDone[0]+=r[0];personDone[1]+=r[1];});
+  document.getElementById("mp_total_done").textContent=fmtS(personDone[0]+personDone[1]);
+
+  var cards="";
+  MEDIA_PERSONS.forEach(function(name,pi){
+    var ptarget=MEDIA_PERSON_TARGETS[pi];
+    var pc=MEDIA_PERSON_COLORS[pi];
+    var pct=personDone[pi]/ptarget*100;
+    var tPct=daysBetween(Q2_START,date)/daysBetween(Q2_START,Q2_END)*100;
+    var avgAll=personDone[pi]/MEDIA_PERSON_DAILY.length;
+    var last7row=MEDIA_PERSON_DAILY.slice(-7);
+    var avg7=0;for(var i=0;i<7;i++)avg7+=last7row[i][pi];avg7/=7;
+    var slabel=pct>=tPct+10?"🟢 超前":pct>=tPct-5?"🟡 正常":"🔴 落后";
+    var scolor=pct>=tPct+10?"gbadge-green":pct>=tPct-5?"gbadge-yellow":"gbadge-red";
+    cards+='<div class="card group-card" style="border-left:3px solid '+pc+'">'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">'+
+        '<div><span class="gname">'+name+'</span><div style="font-size:11px;color:var(--text-secondary);margin-top:3px">目标 '+fmtS(ptarget)+'</div></div>'+
+        '<span class="gbadge '+scolor+'">'+slabel+'</span></div>'+
+      '<div class="gstats">'+
+        '<div class="gs"><div class="gl">已累计 / 个人目标</div><div class="gv" style="color:'+pc+'">'+fmtS(personDone[pi])+'</div></div>'+
+        '<div class="gs"><div class="gl">近7日均</div><div class="gv">'+fmtS(avg7)+'/天</div></div>'+
+        '<div class="gs"><div class="gl">全程日均</div><div class="gv">'+fmtS(avgAll)+'/天</div></div>'+
+        '<div class="gs"><div class="gl">完成率 / 时间进度</div><div class="gv">'+pct.toFixed(1)+'% / '+tPct.toFixed(1)+'%</div></div>'+
+      '</div></div>';
+  });
+  document.getElementById("mpCards").innerHTML=cards;
+
+  // trend chart
+  var labels=RAW_DAILY.map(function(r){return r[0].slice(5);});
+  mkChart("mpTrendChart",{
+    type:"line",
+    data:{labels:labels,datasets:MEDIA_PERSONS.map(function(name,pi){
+      return {label:name,data:MEDIA_PERSON_DAILY.map(function(r){return r[pi];}),borderColor:MEDIA_PERSON_COLORS[pi],backgroundColor:MEDIA_PERSON_COLORS[pi]+"22",borderWidth:2,pointRadius:0,pointHoverRadius:4,fill:false,tension:0.3};
+    })},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return " "+c.dataset.label+": "+(c.parsed.y/1e4).toFixed(2)+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return +(v/1e4).toFixed(0)+"万";}}}}})
+  });
+
+  // cum chart
+  var cumMedia=[[],[]];
+  MEDIA_PERSON_DAILY.forEach(function(r){cumMedia[0].push((cumMedia[0].length?cumMedia[0][cumMedia[0].length-1]:0)+r[0]/1e4);cumMedia[1].push((cumMedia[1].length?cumMedia[1][cumMedia[1].length-1]:0)+r[1]/1e4);});
+  mkChart("mpCumChart",{
+    type:"line",
+    data:{labels:labels,datasets:MEDIA_PERSONS.map(function(name,pi){
+      return {label:name,data:cumMedia[pi].map(function(v){return +v.toFixed(1);}),borderColor:MEDIA_PERSON_COLORS[pi],backgroundColor:MEDIA_PERSON_COLORS[pi]+"22",borderWidth:2,pointRadius:0,pointHoverRadius:4,fill:true,tension:0.3};
+    })},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return " "+c.dataset.label+": "+c.parsed.y.toLocaleString()+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return v+"万";}}}}})
+  });
+
+  // V1+V2 forecast
+  var remLen=remDates.length;
+  var fcHtml='<div style="font-size:12px;color:var(--text-secondary);line-height:2;padding:8px 0">';
+  MEDIA_PERSONS.forEach(function(name,pi){
+    var avgAll=personDone[pi]/MEDIA_PERSON_DAILY.length;
+    var last7row=MEDIA_PERSON_DAILY.slice(-7);
+    var avg7=0;for(var i=0;i<7;i++)avg7+=last7row[i][pi];avg7/=7;
+    var v1=personDone[pi]+avgAll*remLen;
+    var v2=personDone[pi]+avg7*remLen;
+    var v1Pct=v1/MEDIA_PERSON_TARGETS[pi]*100;
+    var v2Pct=v2/MEDIA_PERSON_TARGETS[pi]*100;
+    fcHtml+='<div style="padding:6px 0;border-bottom:1px solid var(--border)"><span style="color:'+MEDIA_PERSON_COLORS[pi]+';font-weight:600">'+name+'</span>'+
+      '<div style="margin-top:4px;display:flex;gap:16px">'+
+        '<span>V1 全程日均: <b style="color:'+(v1Pct>=100?'var(--green)':'var(--yellow)')+'">'+fmtS(v1)+' ('+v1Pct.toFixed(1)+'%)</b></span>'+
+        '<span>V2 近7日均: <b style="color:'+(v2Pct>=100?'var(--green)':'var(--yellow)')+'">'+fmtS(v2)+' ('+v2Pct.toFixed(1)+'%)</b></span>'+
+      '</div></div>';
+  });
+  fcHtml+='</div>';
+  document.getElementById("mpForecast").innerHTML=fcHtml;
+
+  // table
+  var trs="";
+  MEDIA_PERSONS.forEach(function(name,pi){
+    var ptarget=MEDIA_PERSON_TARGETS[pi];
+    var pct=personDone[pi]/ptarget*100;
+    var share=personDone[pi]/(personDone[0]+personDone[1])*100;
+    var last7row=MEDIA_PERSON_DAILY.slice(-7);
+    var avg7=0;last7row.forEach(function(r){avg7+=r[pi];});avg7/=7;
+    var avgAll=personDone[pi]/MEDIA_PERSON_DAILY.length;
+    // V1
+    var v1=personDone[pi]+avgAll*remLen;
+    var v1Pct=v1/ptarget*100;
+    // V2
+    var v2=personDone[pi]+avg7*remLen;
+    var v2Pct=v2/ptarget*100;
+    trs+='<tr><td style="font-weight:600;color:'+MEDIA_PERSON_COLORS[pi]+'">'+name+'</td>'+
+      '<td style="font-weight:600">'+fmtS(ptarget)+'</td><td style="font-weight:600">'+fmtS(personDone[pi])+'</td>'+
+      '<td style="font-weight:600;color:'+(pct>=80?"var(--green)":pct>=60?"var(--yellow)":"var(--red)")+'">'+pct.toFixed(1)+'%</td>'+
+      '<td>'+share.toFixed(1)+'%</td><td>'+fmtS(avg7)+'/天</td>'+
+      '<td style="color:var(--blue);font-weight:600">'+fmtS(v1)+' ('+v1Pct.toFixed(0)+'%)</td>'+
+      '<td style="color:var(--green);font-weight:600">'+fmtS(v2)+' ('+v2Pct.toFixed(0)+'%)</td></tr>';
+  });
+  document.getElementById("mpTableBody").innerHTML=trs;
+}
+
+// =============================================
+// RENDER: TAB 4 工具分人
+// =============================================
+function renderPersonViewTool(){
+  var date=STATE.date;
+  var remDates=remainDates(date,Q2_END);
+  var personDone=[0,0];
+  TOOL_PERSON_DAILY.forEach(function(r){personDone[0]+=r[0];personDone[1]+=r[1];});
+  document.getElementById("tp_total_done").textContent=fmtS(personDone[0]+personDone[1]);
+
+  var cards="";
+  TOOL_PERSONS.forEach(function(name,pi){
+    var ptarget=TOOL_PERSON_TARGETS[pi];
+    var pc=TOOL_PERSON_COLORS[pi];
+    var pct=personDone[pi]/ptarget*100;
+    var tPct=daysBetween(Q2_START,date)/daysBetween(Q2_START,Q2_END)*100;
+    var avgAll=personDone[pi]/TOOL_PERSON_DAILY.length;
+    var last7row=TOOL_PERSON_DAILY.slice(-7);
+    var avg7=0;for(var i=0;i<7;i++)avg7+=last7row[i][pi];avg7/=7;
+    var slabel=pct>=tPct+10?"🟢 超前":pct>=tPct-5?"🟡 正常":"🔴 落后";
+    var scolor=pct>=tPct+10?"gbadge-green":pct>=tPct-5?"gbadge-yellow":"gbadge-red";
+    cards+='<div class="card group-card" style="border-left:3px solid '+pc+'">'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">'+
+        '<div><span class="gname">'+name+'</span><div style="font-size:11px;color:var(--text-secondary);margin-top:3px">目标 '+fmtS(ptarget)+'</div></div>'+
+        '<span class="gbadge '+scolor+'">'+slabel+'</span></div>'+
+      '<div class="gstats">'+
+        '<div class="gs"><div class="gl">已累计 / 个人目标</div><div class="gv" style="color:'+pc+'">'+fmtS(personDone[pi])+'</div></div>'+
+        '<div class="gs"><div class="gl">近7日均</div><div class="gv">'+fmtS(avg7)+'/天</div></div>'+
+        '<div class="gs"><div class="gl">全程日均</div><div class="gv">'+fmtS(avgAll)+'/天</div></div>'+
+        '<div class="gs"><div class="gl">完成率 / 时间进度</div><div class="gv">'+pct.toFixed(1)+'% / '+tPct.toFixed(1)+'%</div></div>'+
+      '</div></div>';
+  });
+  document.getElementById("tpCards").innerHTML=cards;
+
+  // trend
+  var labels=RAW_DAILY.map(function(r){return r[0].slice(5);});
+  mkChart("tpTrendChart",{
+    type:"line",
+    data:{labels:labels,datasets:TOOL_PERSONS.map(function(name,pi){
+      return {label:name,data:TOOL_PERSON_DAILY.map(function(r){return r[pi];}),borderColor:TOOL_PERSON_COLORS[pi],backgroundColor:TOOL_PERSON_COLORS[pi]+"22",borderWidth:2,pointRadius:0,pointHoverRadius:4,fill:false,tension:0.3};
+    })},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return " "+c.dataset.label+": "+(c.parsed.y/1e4).toFixed(2)+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return +(v/1e4).toFixed(0)+"万";}}}}})
+  });
+
+  // cum
+  var cumTool=[[],[]];
+  TOOL_PERSON_DAILY.forEach(function(r){cumTool[0].push((cumTool[0].length?cumTool[0][cumTool[0].length-1]:0)+r[0]/1e4);cumTool[1].push((cumTool[1].length?cumTool[1][cumTool[1].length-1]:0)+r[1]/1e4);});
+  mkChart("tpCumChart",{
+    type:"line",
+    data:{labels:labels,datasets:TOOL_PERSONS.map(function(name,pi){
+      return {label:name,data:cumTool[pi].map(function(v){return +v.toFixed(1);}),borderColor:TOOL_PERSON_COLORS[pi],backgroundColor:TOOL_PERSON_COLORS[pi]+"22",borderWidth:2,pointRadius:0,pointHoverRadius:4,fill:true,tension:0.3};
+    })},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return " "+c.dataset.label+": "+c.parsed.y.toLocaleString()+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return v+"万";}}}}})
+  });
+
+  // V1+V2 forecast
+  var remLen2=remDates.length;
+  var fcHtml='<div style="font-size:12px;color:var(--text-secondary);line-height:2;padding:8px 0">';
+  TOOL_PERSONS.forEach(function(name,pi){
+    var avgAll=personDone[pi]/TOOL_PERSON_DAILY.length;
+    var last7row=TOOL_PERSON_DAILY.slice(-7);
+    var avg7=0;for(var i=0;i<7;i++)avg7+=last7row[i][pi];avg7/=7;
+    var v1=personDone[pi]+avgAll*remLen2;
+    var v2=personDone[pi]+avg7*remLen2;
+    var v1Pct=v1/TOOL_PERSON_TARGETS[pi]*100;
+    var v2Pct=v2/TOOL_PERSON_TARGETS[pi]*100;
+    fcHtml+='<div style="padding:6px 0;border-bottom:1px solid var(--border)"><span style="color:'+TOOL_PERSON_COLORS[pi]+';font-weight:600">'+name+'</span>'+
+      '<div style="margin-top:4px;display:flex;gap:16px">'+
+        '<span>V1 全程日均: <b style="color:'+(v1Pct>=100?'var(--green)':'var(--yellow)')+'">'+fmtS(v1)+' ('+v1Pct.toFixed(1)+'%)</b></span>'+
+        '<span>V2 近7日均: <b style="color:'+(v2Pct>=100?'var(--green)':'var(--yellow)')+'">'+fmtS(v2)+' ('+v2Pct.toFixed(1)+'%)</b></span>'+
+      '</div></div>';
+  });
+  fcHtml+='</div>';
+  document.getElementById("tpForecast").innerHTML=fcHtml;
+
+  // table
+  var trs="";
+  TOOL_PERSONS.forEach(function(name,pi){
+    var ptarget=TOOL_PERSON_TARGETS[pi];
+    var pct=personDone[pi]/ptarget*100;
+    var share=personDone[pi]/(personDone[0]+personDone[1])*100;
+    var last7row=TOOL_PERSON_DAILY.slice(-7);
+    var avg7=0;last7row.forEach(function(r){avg7+=r[pi];});avg7/=7;
+    var avgAll=personDone[pi]/TOOL_PERSON_DAILY.length;
+    var v1=personDone[pi]+avgAll*remLen2;
+    var v1Pct=v1/ptarget*100;
+    var v2=personDone[pi]+avg7*remLen2;
+    var v2Pct=v2/ptarget*100;
+    trs+='<tr><td style="font-weight:600;color:'+TOOL_PERSON_COLORS[pi]+'">'+name+'</td>'+
+      '<td style="font-weight:600">'+fmtS(ptarget)+'</td><td style="font-weight:600">'+fmtS(personDone[pi])+'</td>'+
+      '<td style="font-weight:600;color:'+(pct>=80?"var(--green)":pct>=60?"var(--yellow)":"var(--red)")+'">'+pct.toFixed(1)+'%</td>'+
+      '<td>'+share.toFixed(1)+'%</td><td>'+fmtS(avg7)+'/天</td>'+
+      '<td style="color:var(--blue);font-weight:600">'+fmtS(v1)+' ('+v1Pct.toFixed(0)+'%)</td>'+
+      '<td style="color:var(--green);font-weight:600">'+fmtS(v2)+' ('+v2Pct.toFixed(0)+'%)</td></tr>';
+  });
+  document.getElementById("tpTableBody").innerHTML=trs;
+}
+
+// =============================================
+// RENDER: TAB 5 生服分人 (洁馨)
+// =============================================
+function renderPersonViewService(){
+  var date=STATE.date;
+  var remDates=remainDates(date,Q2_END);
+  var TARGET=48000000;
+  var personDaily=RAW_DAILY.map(function(r){return r[3];});
+  var personDone=0;
+  personDaily.forEach(function(v){personDone+=v;});
+  document.getElementById("sp_total_done").textContent=fmtS(personDone);
+
+  var pct=personDone/TARGET*100;
+  var tPct=daysBetween(Q2_START,date)/daysBetween(Q2_START,Q2_END)*100;
+  var avgAll=personDone/personDaily.length;
+  var last7=personDaily.slice(-7);
+  var avg7=0;for(var i=0;i<7;i++)avg7+=last7[i];avg7/=7;
+
+  var remLen3=remDates.length;
+
+  // V1+V2
+  var v1=personDone+avgAll*remLen3;
+  var v2=personDone+avg7*remLen3;
+  var v1Pct=v1/TARGET*100;
+  var v2Pct=v2/TARGET*100;
+  var gap=TARGET-v2;
+
+  var slabel=pct>=tPct-5?"🟢 正常":"🔴 偏慢";
+  var scolor=pct>=tPct-5?"gbadge-green":"gbadge-red";
+  var ringColor="#f0883e";
+
+  var cardsHtml='<div class="card group-card" style="border-left:3px solid '+ringColor+'">'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">'+
+      '<div><span class="gname">👤 洁馨</span><div style="font-size:11px;color:var(--text-secondary);margin-top:3px">目标 '+fmtS(TARGET)+'</div></div>'+
+      '<span class="gbadge '+scolor+'">'+slabel+'</span></div>'+
+    '<div class="gstats">'+
+      '<div class="gs"><div class="gl">已累计 / 个人目标</div><div class="gv" style="color:'+ringColor+'">'+fmtS(personDone)+'</div></div>'+
+      '<div class="gs"><div class="gl">近7日均</div><div class="gv">'+fmtS(avg7)+'/天</div></div>'+
+      '<div class="gs"><div class="gl">全程日均</div><div class="gv">'+fmtS(avgAll)+'/天</div></div>'+
+      '<div class="gs"><div class="gl">V2预估 / 完成率</div><div class="gv" style="color:var(--green)">'+fmtS(v2)+' <span style="font-size:10px;color:'+(v2Pct>=100?"var(--green)":"var(--text-secondary)")+'">'+v2Pct.toFixed(0)+'%</span></div></div>'+
+      '</div></div>';
+
+  cardsHtml+='<div class="card" style="border-left:3px solid var(--blue)">'+
+    '<h3 style="color:var(--blue)">🔮 V1 全程日均预估</h3>'+
+    '<div style="font-size:26px;font-weight:800;margin:8px 0;color:var(--blue)">'+fmtS(v1)+'</div>'+
+    '<div style="font-size:22px;font-weight:700;color:'+(v1Pct>=100?"var(--green)":"var(--yellow)")+'">'+v1Pct.toFixed(1)+'%</div>'+
+    '<div style="font-size:11px;color:var(--text-secondary);margin-top:6px">基于Q2全程日均 '+fmtS(avgAll)+'/天 × '+remLen3+'天</div>'+
+    '</div>';
+  document.getElementById("spCards").innerHTML=cardsHtml;
+
+  // trend chart
+  var labels=RAW_DAILY.map(function(r){return r[0].slice(5);});
+  mkChart("spTrendChart",{
+    type:"line",
+    data:{labels:labels,datasets:[{label:"洁馨",data:personDaily,borderColor:ringColor,backgroundColor:ringColor+"22",borderWidth:1.5,pointRadius:0,pointHoverRadius:4,fill:false,tension:0.3}]},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return " 洁馨: "+(c.parsed.y/1e4).toFixed(2)+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return +(v/1e4).toFixed(0)+"万";}}}}})
+  });
+
+  // cum chart
+  var cumData=[];
+  var acc=0;
+  personDaily.forEach(function(v){acc+=v;cumData.push(+(acc/1e4).toFixed(1));});
+  mkChart("spCumChart",{
+    type:"line",
+    data:{labels:labels,datasets:[{label:"洁馨",data:cumData,borderColor:ringColor,backgroundColor:ringColor+"22",borderWidth:2,pointRadius:0,pointHoverRadius:4,fill:true,tension:0.3}]},
+    options:commonOptions({plugins:{legend:{labels:{color:"#8b949e",font:{size:11}}},tooltip:{callbacks:{label:function(c){return " 洁馨: "+c.parsed.y.toLocaleString()+"万";}}}},scales:{x:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},maxTicksLimit:15}},y:{grid:{color:"#21262d"},ticks:{color:"#8b949e",font:{size:9},callback:function(v){return v+"万";}}}}})
+  });
+
+  // forecast detail
+  var fcHtml='<div style="font-size:12px;color:var(--text-secondary);line-height:2;padding:8px 0">'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>📅 数据天数</span><span style="font-weight:600">'+personDaily.length+' 天</span></div>'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>📊 全程日均</span><span style="font-weight:600">'+fmtS(avgAll)+'/天</span></div>'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>🔥 近7日均</span><span style="font-weight:600;color:var(--green)">'+fmtS(avg7)+'/天</span></div>'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>📆 剩余天数</span><span style="font-weight:600">'+remDates.length+' 天</span></div>'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>💰 当前累计</span><span style="font-weight:600;color:'+ringColor+'">'+fmtS(personDone)+'</span></div>'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>🔹 V1 全程日均预估</span><span style="font-weight:700;color:'+(v1Pct>=100?"var(--green)":"var(--yellow)")+'">'+fmtS(v1)+' ('+v1Pct.toFixed(1)+'%)</span></div>'+
+    '<div style="display:flex;justify-content:space-between;padding:6px 0"><span>🔹 V2 近7日均预估</span><span style="font-weight:700;font-size:15px;color:'+(v2Pct>=100?"var(--green)":"var(--yellow)")+'">'+fmtS(v2)+' ('+v2Pct.toFixed(1)+'%)</span></div></div>';
+  document.getElementById("spForecast").innerHTML=fcHtml;
+}
+
+// =============================================
+// UPDATE DATA
+// =============================================
+function updateData(){
+  var ds=document.getElementById("inp_date").value;
+  if(!ds){alert("请先填写数据截至日期");return;}
+  STATE.date=new Date(ds);
+
+  // 读取5人最新累计值
+  var newJmc=+document.getElementById("inp_jmc").value||0;
+  var newYgj=+document.getElementById("inp_ygj").value||0;
+  var newLuyao=+document.getElementById("inp_luyao").value||0;
+  var newYtbg=+document.getElementById("inp_ytbg").value||0;
+  var newJx=+document.getElementById("inp_jx").value||0;
+
+  // 计算历史累计（从人级数组）
+  var oldJmc=TOOL_PERSON_DAILY.reduce(function(a,r){return a+r[0];},0);
+  var oldYgj=TOOL_PERSON_DAILY.reduce(function(a,r){return a+r[1];},0);
+  var oldLuyao=MEDIA_PERSON_DAILY.reduce(function(a,r){return a+r[0];},0);
+  var oldYtbg=MEDIA_PERSON_DAILY.reduce(function(a,r){return a+r[1];},0);
+  var oldJx=SERVICE_PERSON_DAILY.reduce(function(a,v){return a+v;},0);
+
+  // 新增量（不允许负值）
+  var dJmc=Math.max(0,newJmc-oldJmc);
+  var dYgj=Math.max(0,newYgj-oldYgj);
+  var dLuyao=Math.max(0,newLuyao-oldLuyao);
+  var dYtbg=Math.max(0,newYtbg-oldYtbg);
+  var dJx=Math.max(0,newJx-oldJx);
+
+  if(newJmc||newYgj||newLuyao||newYtbg||newJx){
+    // 追加一行到各人级数组
+    TOOL_PERSON_DAILY.push([dJmc,dYgj]);
+    MEDIA_PERSON_DAILY.push([dLuyao,dYtbg]);
+    SERVICE_PERSON_DAILY.push(dJx);
+    // 同步追加到RAW_DAILY
+    RAW_DAILY.push([ds,dJmc+dYgj,dLuyao+dYtbg,dJx]);
+  }
+
+  // 更新客活数据
+  var khJmc=+document.getElementById("inp_kh_jmc").value;
+  var khYgj=+document.getElementById("inp_kh_ygj").value;
+  var khLuyao=+document.getElementById("inp_kh_luyao").value;
+  var khYtbg=+document.getElementById("inp_kh_ytbg").value;
+  var khJx=+document.getElementById("inp_kh_jx").value;
+  if(khJmc||khJmc===0) KEHOU_DONE["荆沐川"]=khJmc;
+  if(khYgj||khYgj===0) KEHOU_DONE["一格酱"]=khYgj;
+  if(khLuyao||khLuyao===0) KEHOU_DONE["LUYAO"]=khLuyao;
+  if(khYtbg||khYtbg===0) KEHOU_DONE["芋头贝果"]=khYtbg;
+  if(khJx||khJx===0) KEHOU_DONE["洁馨"]=khJx;
+
+  // 重新计算STATE.done
+  STATE.done[0]=RAW_DAILY.reduce(function(a,r){return a+r[1];},0);
+  STATE.done[1]=RAW_DAILY.reduce(function(a,r){return a+r[2];},0);
+  STATE.done[2]=RAW_DAILY.reduce(function(a,r){return a+r[3];},0);
+
+  render();
+  document.getElementById("updateMsg").textContent="✅ 已更新！数据截至 "+ds;
+  setTimeout(function(){document.getElementById("updateMsg").textContent="";},4000);
+}
+
+// =============================================
+// TABS
+// =============================================
+function switchTab(idx){
+  document.querySelectorAll(".tab").forEach(function(t,i){t.classList.toggle("active",i===idx);});
+  document.querySelectorAll(".tab-panel").forEach(function(p,i){p.classList.toggle("active",i===idx);});
+  setTimeout(function(){for(var k in charts){if(charts[k])charts[k].resize();}},80);
+}
+
+// =============================================
+// MAIN RENDER
+// =============================================
+function render(){
+  renderTotal();
+  var fc=computeForecasts();
+  renderForecastCards(fc);
+  renderForecastCharts(fc);
+  renderForecastTable(fc);
+  renderTrend();
+  renderPersonViewMedia();
+  renderPersonViewTool();
+  renderPersonViewService();
+  renderPersonPerf();
+}
+
+// =============================================
+// TAB 7: 季度考核（消耗90% + 客活10%）
+// =============================================
+function getPersonSpendDone(name){
+  if(name==="一格酱") return TOOL_PERSON_DAILY.reduce(function(a,r){return a+r[1];},0);
+  if(name==="荆沐川") return TOOL_PERSON_DAILY.reduce(function(a,r){return a+r[0];},0);
+  if(name==="洁馨")   return SERVICE_PERSON_DAILY.reduce(function(a,r){return a+r;},0);
+  if(name==="LUYAO")   return MEDIA_PERSON_DAILY.reduce(function(a,r){return a+r[0];},0);
+  if(name==="芋头贝果") return MEDIA_PERSON_DAILY.reduce(function(a,r){return a+r[1];},0);
+  return 0;
+}
+
+function renderPersonPerf(){
+  var rows=[];
+  PERSON_NAMES_ORDER.forEach(function(name){
+    var spendTgt=PERSON_SPEND_TARGETS[name];
+    var spendDone=getPersonSpendDone(name);
+    var spendPct=spendDone/spendTgt*100;
+    var khTgt=KEHOU_TARGETS[name];
+    var khDone=KEHOU_DONE[name];
+    var khPct=khDone/khTgt*100;
+    var score=spendPct*0.9+khPct*0.1;
+    rows.push({name:name,spendTgt:spendTgt,spendDone:spendDone,spendPct:spendPct,khTgt:khTgt,khDone:khDone,khPct:khPct,score:score});
+  });
+  // sort by score desc
+  rows.sort(function(a,b){return b.score-a.score;});
+
+  // Table
+  var html='';
+  rows.forEach(function(r,i){
+    html+='<tr>';
+    html+='<td style="text-align:center;font-weight:700;font-size:18px">'+(i+1)+'</td>';
+    html+='<td style="font-weight:600">'+r.name+'</td>';
+    html+='<td>'+(r.spendTgt/1e4).toFixed(0)+'万</td>';
+    html+='<td>'+fmtS(r.spendDone)+'</td>';
+    html+='<td style="color:'+(r.spendPct>=60?'var(--green)':r.spendPct>=45?'var(--yellow)':'var(--red)')+'">'+r.spendPct.toFixed(1)+'%</td>';
+    html+='<td>'+r.khTgt+'</td>';
+    html+='<td>'+r.khDone+'</td>';
+    html+='<td style="color:'+(r.khPct>=80?'var(--green)':r.khPct>=60?'var(--yellow)':'var(--red)')+'">'+r.khPct.toFixed(1)+'%</td>';
+    html+='<td style="font-weight:700;color:var(--yellow)">'+r.score.toFixed(1)+'%</td>';
+    html+='</tr>';
+  });
+  // 总计行
+  var totalSpendTgt=0,totalSpendDone=0,totalKhTgt=0,totalKhDone=0;
+  rows.forEach(function(r){totalSpendTgt+=r.spendTgt;totalSpendDone+=r.spendDone;totalKhTgt+=r.khTgt;totalKhDone+=r.khDone;});
+  var totalSpendPct=totalSpendDone/totalSpendTgt*100;
+  var totalKhPct=totalKhDone/totalKhTgt*100;
+  var totalScore=totalSpendPct*0.9+totalKhPct*0.1;
+  html+='<tr style="border-top:2px solid var(--border);font-weight:700;background:rgba(251,114,153,.06)">';
+  html+='<td style="text-align:center;font-size:18px">-</td>';
+  html+='<td style="color:var(--bilibili)">总计</td>';
+  html+='<td>'+(totalSpendTgt/1e4).toFixed(0)+'万</td>';
+  html+='<td>'+fmtS(totalSpendDone)+'</td>';
+  html+='<td style="color:'+(totalSpendPct>=60?'var(--green)':totalSpendPct>=45?'var(--yellow)':'var(--red)')+'">'+totalSpendPct.toFixed(1)+'%</td>';
+  html+='<td>'+totalKhTgt+'</td>';
+  html+='<td>'+totalKhDone+'</td>';
+  html+='<td style="color:'+(totalKhPct>=80?'var(--green)':totalKhPct>=60?'var(--yellow)':'var(--red)')+'">'+totalKhPct.toFixed(1)+'%</td>';
+  html+='<td style="font-weight:700;color:var(--bilibili)">'+totalScore.toFixed(1)+'%</td>';
+  html+='</tr>';
+  document.getElementById("perfTableBody").innerHTML=html;
+
+  // Bar chart: scores
+  var ctx1=document.getElementById("perfScoreChart");
+  if(!ctx1) return;
+  if(charts.perfScore) charts.perfScore.destroy();
+  charts.perfScore=new Chart(ctx1, {
+    type:"bar",
+    data:{
+      labels:rows.map(function(r){return r.name;}),
+      datasets:[{
+        label:"消耗90%得分",data:rows.map(function(r){return r.spendPct*0.9;}),backgroundColor:"rgba(88,166,255,.6)",
+        borderColor:"#58a6ff",borderWidth:1
+      },{
+        label:"客活10%得分",data:rows.map(function(r){return r.khPct*0.1;}),backgroundColor:"rgba(188,140,255,.6)",
+        borderColor:"#bc8cff",borderWidth:1
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{stacked:true,ticks:{color:"#8b949e"}},y:{stacked:true,max:100,ticks:{color:"#8b949e",callback:function(v){return v.toFixed(0)+"%";}}}},
+      plugins:{
+        legend:{labels:{color:"#c9d1d9"}},
+        tooltip:{callbacks:{label:function(ctx){return ctx.dataset.label+": "+ctx.raw.toFixed(1)+"%";}}}
+      }
+    }
+  });
+
+  // Scatter-style chart: spend completion vs kehou completion (bar chart with dual dimensions)
+  var ctx2=document.getElementById("perfRadarChart");
+  if(!ctx2) return;
+  if(charts.perfRadar) charts.perfRadar.destroy();
+  charts.perfRadar=new Chart(ctx2, {
+    type:"bar",
+    data:{
+      labels:rows.map(function(r){return r.name;}),
+      datasets:[{
+        label:"消耗完成率",data:rows.map(function(r){return r.spendPct;}),backgroundColor:"rgba(88,166,255,.6)",borderColor:"#58a6ff",borderWidth:1
+      },{
+        label:"客活完成率",data:rows.map(function(r){return r.khPct;}),backgroundColor:"rgba(188,140,255,.6)",borderColor:"#bc8cff",borderWidth:1
+      },{
+        label:"综合完成率",data:rows.map(function(r){return r.score;}),backgroundColor:"rgba(240,136,62,.6)",borderColor:"#f0883e",borderWidth:1
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      scales:{x:{ticks:{color:"#8b949e"}},y:{max:100,ticks:{color:"#8b949e",callback:function(v){return v.toFixed(0)+"%";}}}},
+      plugins:{legend:{labels:{color:"#c9d1d9"}}}
+    }
+  });
+
+  // Progress bars
+  var barsHtml='';
+  rows.forEach(function(r){
+    var sc=r.score;
+    var gc=sc>=60?'#3fb950':sc>=50?'#58a6ff':sc>=40?'#d29922':'#f85149';
+    barsHtml+='<div style="margin-bottom:12px">';
+    barsHtml+='<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-weight:600;color:'+gc+'">'+r.name+'</span><span style="color:var(--text-secondary);font-size:12px">综合 '+sc.toFixed(1)+'% | 消耗'+r.spendPct.toFixed(1)+'% | 客活'+r.khPct.toFixed(1)+'%</span></div>';
+    barsHtml+='<div style="background:var(--bg);border-radius:4px;height:24px;overflow:hidden;display:flex">';
+    barsHtml+='<div style="width:'+(r.spendPct*0.9).toFixed(1)+'%;background:#58a6ff;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font-size:11px;color:#fff;transition:width .3s">消耗'+(r.spendPct*0.9).toFixed(0)+'</div>';
+    barsHtml+='<div style="width:'+(r.khPct*0.1).toFixed(1)+'%;background:#bc8cff;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;font-size:11px;color:#fff;transition:width .3s">客活'+(r.khPct*0.1).toFixed(0)+'</div>';
+    barsHtml+='</div></div>';
+  });
+  document.getElementById("perfBars").innerHTML=barsHtml;
+}
+
+// =============================================
+// UPDATE PANEL INIT (Tab 6)
+// =============================================
+(function(){
+  var date=STATE.date;
+  document.getElementById("inp_date").value=date.toISOString().slice(0,10);
+  document.getElementById("inp_jmc").value=Math.round(TOOL_PERSON_DAILY.reduce(function(a,r){return a+r[0];},0));
+  document.getElementById("inp_ygj").value=Math.round(TOOL_PERSON_DAILY.reduce(function(a,r){return a+r[1];},0));
+  document.getElementById("inp_luyao").value=Math.round(MEDIA_PERSON_DAILY.reduce(function(a,r){return a+r[0];},0));
+  document.getElementById("inp_ytbg").value=Math.round(MEDIA_PERSON_DAILY.reduce(function(a,r){return a+r[1];},0));
+  document.getElementById("inp_jx").value=Math.round(SERVICE_PERSON_DAILY.reduce(function(a,v){return a+v;},0));
+  // 客活初始值
+  document.getElementById("inp_kh_jmc").value=KEHOU_DONE["荆沐川"];
+  document.getElementById("inp_kh_ygj").value=KEHOU_DONE["一格酱"];
+  document.getElementById("inp_kh_luyao").value=KEHOU_DONE["LUYAO"];
+  document.getElementById("inp_kh_ytbg").value=KEHOU_DONE["芋头贝果"];
+  document.getElementById("inp_kh_jx").value=KEHOU_DONE["洁馨"];
+})();
+
+// =============================================
+// FINAL INIT
+// =============================================
+render();
+document.getElementById("debug_banner").textContent="✅ 看板加载完毕";
+document.getElementById("debug_banner").style.background="#242";
+document.getElementById("debug_banner").style.color="#8f8";
+setTimeout(function(){document.getElementById("debug_banner").style.display="none";},1500);
+</script>
+</body>
+</html>
